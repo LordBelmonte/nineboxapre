@@ -1,0 +1,300 @@
+import { AppError } from '../../utils/errors.js';
+import { AuthorizationService } from '../../services/authorization.service.js';
+import { UserRepository } from '../users/user.repository.js';
+import { CampaignRepository } from '../campaigns/campaign.repository.js';
+import { GroupRepository } from '../groups/group.repository.js';
+
+class EvaluationService {
+  constructor(evaluationRepository) {
+    this.evaluationRepository = evaluationRepository;
+    this.userRepository = new UserRepository();
+    this.campaignRepository = new CampaignRepository();
+    this.groupRepository = new GroupRepository();
+  }
+
+  async create(userId, userTipo, data) {
+    const { campaignId, avaliadoId, criterios, comentario, anonima = true } = data;
+
+    // Verifica campanha
+    const campaign = await this.campaignRepository.findById(campaignId);
+    if (!campaign) throw new AppError('Campanha não encontrada', 404);
+    if (campaign.status !== 'ativa') {
+      throw new AppError('Só é possível avaliar em campanhas ativas', 400);
+    }
+
+    // Verifica avaliado
+    const avaliado = await this.userRepository.findById(avaliadoId);
+    if (!avaliado) throw new AppError('Avaliado não encontrado', 404);
+
+    // Valida tipo de usuário baseado no tipoAlvo da campanha
+    if (campaign.tipoAlvo === 'colaborador') {
+      // Campanha para avaliar colaboradores (gestor → colaborador)
+      if (avaliado.tipo !== 'colaborador') {
+        throw new AppError('Esta campanha é apenas para avaliar colaboradores', 400);
+      }
+      // Apenas gestor ou admin pode avaliar colaboradores
+      AuthorizationService.requireGestorOrAdmin(userTipo);
+      // Gestor só pode avaliar colaboradores que o admin definiu para ele nesta campanha
+      if (userTipo === 'gestor') {
+        const todosColaboradoresPermitidos = await this.campaignRepository.getColaboradoresDoGestorNaCampanha(campaignId, userId);
+        const permitido = todosColaboradoresPermitidos.some(c => c.id === avaliadoId);
+        if (!permitido) {
+          throw new AppError('Você não tem permissão para avaliar este colaborador nesta campanha', 403);
+        }
+      }
+    } else if (campaign.tipoAlvo === 'gestor') {
+      // Campanha para avaliar gestores (colaborador → gestor)
+      if (avaliado.tipo !== 'gestor') {
+        throw new AppError('Esta campanha é apenas para avaliar gestores', 400);
+      }
+      // Apenas colaborador ou admin pode avaliar gestores
+      AuthorizationService.requireAnyOf(userTipo, ['colaborador', 'admin']);
+      // Se colaborador está avaliando gestor, verificar se é subordinado dele
+      if (userTipo === 'colaborador') {
+        const isSubordinado = await this.groupRepository.exists(avaliadoId, userId);
+        if (!isSubordinado) {
+          throw new AppError('Você só pode avaliar gestores que são seus responsáveis diretos', 403);
+        }
+      }
+    } else if (campaign.tipoAlvo === 'todos') {
+      // Campanha para avaliar todos (bidirecional)
+      // Se colaborador está avaliando gestor, verificar se é subordinado dele
+      if (userTipo === 'colaborador' && avaliado.tipo === 'gestor') {
+        const isSubordinado = await this.groupRepository.exists(avaliadoId, userId);
+        if (!isSubordinado) {
+          throw new AppError('Você só pode avaliar gestores que são seus responsáveis diretos', 403);
+        }
+      }
+      // Se gestor está avaliando colaborador, verificar se colaborador é subordinado dele
+      if (userTipo === 'gestor' && avaliado.tipo === 'colaborador') {
+        const isSubordinado = await this.groupRepository.exists(userId, avaliadoId);
+        if (!isSubordinado) {
+          throw new AppError('Você só pode avaliar colaboradores que são seus subordinados diretos', 403);
+        }
+      }
+    }
+
+    // Verifica se já avaliou esta pessoa nesta campanha
+    const jaAvaliou = await this.evaluationRepository.findOne(campaignId, userId, avaliadoId);
+    if (jaAvaliou) {
+      throw new AppError('Você já avaliou esta pessoa nesta campanha', 400);
+    }
+
+    // Valida critérios contra os definidos na campanha
+    // A campanha tem competências associadas através de campaign.competencias
+    const criteriosCampanha = campaign.competencias || [];
+    this._validateCriterios(criterios, criteriosCampanha);
+
+    // Calcula média
+    // Note: criterios contains per-competency averages already calculated by the frontend.
+    // This calculates a "mean of means" - averaging the competency scores themselves.
+    // This gives equal weight to each competency regardless of how many individual criteria it contains.
+    // If you need a grand average across all individual criterion responses, that calculation
+    // would need to happen in the frontend before aggregation.
+    const notas = Object.values(criterios);
+    const media = notas.reduce((a, b) => a + b, 0) / notas.length;
+
+    return this.evaluationRepository.create({
+      campaignId,
+      avaliadorId: userId,
+      avaliadoId,
+      criterios,
+      media: parseFloat(media.toFixed(2)),
+      comentario: comentario || null,
+      anonima
+    });
+  }
+
+  async findById(id, userId, userTipo) {
+    const evaluation = await this.evaluationRepository.findById(id);
+    if (!evaluation) throw new AppError('Avaliação não encontrada', 404);
+
+    // Colaborador só pode ver avaliações onde é o avaliado
+    AuthorizationService.requireOwnerOrAdmin(evaluation.avaliadoId, userId, userTipo);
+
+    return this._sanitize(evaluation, userId, userTipo);
+  }
+
+  async findAll(filters, userId, userTipo) {
+    // Colaborador vê avaliações que fez (para gestores) e que recebeu
+    if (userTipo === 'colaborador') {
+      // Se não especificar filtro, mostra ambas
+      if (!filters.avaliadoId && !filters.avaliadorId) {
+        const [feitas, recebidas] = await Promise.all([
+          this.evaluationRepository.findAll({ ...filters, avaliadorId: userId }),
+          this.evaluationRepository.findAll({ ...filters, avaliadoId: userId })
+        ]);
+        const todas = [...feitas.evaluations, ...recebidas.evaluations];
+        return {
+          evaluations: todas.map(e => this._sanitize(e, userId, userTipo)),
+          pagination: feitas.pagination
+        };
+      }
+    }
+
+    // Gestor vê avaliações que fez (para colaboradores) e que recebeu (de colaboradores)
+    if (userTipo === 'gestor') {
+      if (!filters.avaliadoId && !filters.avaliadorId) {
+        const [feitas, recebidas] = await Promise.all([
+          this.evaluationRepository.findAll({ ...filters, avaliadorId: userId }),
+          this.evaluationRepository.findAll({ ...filters, avaliadoId: userId })
+        ]);
+        const todas = [...feitas.evaluations, ...recebidas.evaluations];
+        return {
+          evaluations: todas.map(e => this._sanitize(e, userId, userTipo)),
+          pagination: feitas.pagination
+        };
+      }
+    }
+
+    const result = await this.evaluationRepository.findAll(filters);
+    result.evaluations = result.evaluations.map(e => this._sanitize(e, userId, userTipo));
+    return result;
+  }
+
+  async findByAvaliado(avaliadoId, pagination, userId, userTipo) {
+    // Colaborador só pode ver as próprias avaliações recebidas
+    // Gestor só pode ver avaliações recebidas se for sobre ele mesmo
+    AuthorizationService.requireOwnerOrAdmin(avaliadoId, userId, userTipo);
+
+    const result = await this.evaluationRepository.findByAvaliado(avaliadoId, pagination);
+    result.evaluations = result.evaluations.map(e => this._sanitize(e, userId, userTipo));
+    return result;
+  }
+
+  async findByAvaliador(avaliadorId, pagination, userId, userTipo) {
+    // Colaborador só pode ver as próprias avaliações feitas
+    // Gestor só pode ver as próprias avaliações feitas
+    AuthorizationService.requireOwnerOrAdmin(avaliadorId, userId, userTipo);
+
+    const result = await this.evaluationRepository.findByAvaliador(avaliadorId, pagination);
+    result.evaluations = result.evaluations.map(e => this._sanitize(e, userId, userTipo));
+    return result;
+  }
+
+  async findByCampaign(campaignId, userId, userTipo) {
+    const campaign = await this.campaignRepository.findById(campaignId);
+    if (!campaign) throw new AppError('Campanha não encontrada', 404);
+
+    if (campaign.tipoAlvo === 'colaborador') {
+      // Campanha para avaliar colaboradores (gestor → colaborador)
+      if (userTipo === 'colaborador') {
+        throw new AppError('Sem permissão', 403);
+      }
+      if (userTipo === 'gestor') {
+        // Gestor só vê as avaliações que ele fez nessa campanha
+        const evaluations = await this.evaluationRepository.findByCampaignAndAvaliador(campaignId, userId);
+        return evaluations.map(e => this._sanitize(e, userId, userTipo));
+      }
+    } else if (campaign.tipoAlvo === 'gestor') {
+      // Campanha para avaliar gestores (colaborador → gestor)
+      if (userTipo === 'gestor') {
+        throw new AppError('Sem permissão', 403);
+      }
+      if (userTipo === 'colaborador') {
+        // Colaborador só vê as avaliações que ele fez nessa campanha
+        const evaluations = await this.evaluationRepository.findByCampaignAndAvaliador(campaignId, userId);
+        return evaluations.map(e => this._sanitize(e, userId, userTipo));
+      }
+    }
+
+    // Admin vê todas
+    const result = await this.evaluationRepository.findAll({ campaignId, page: 1, limit: 1000 });
+    return result.evaluations;
+  }
+
+  async update(id, data, userId, userTipo) {
+    const evaluation = await this.evaluationRepository.findById(id);
+    if (!evaluation) throw new AppError('Avaliação não encontrada', 404);
+
+    // Só o avaliador ou admin pode editar
+    AuthorizationService.requireOwnerOrAdmin(evaluation.avaliadorId, userId, userTipo);
+
+    // Campanha deve estar ativa
+    if (evaluation.campaign.status !== 'ativa') {
+      throw new AppError('Não é possível editar avaliações de campanhas não ativas', 400);
+    }
+
+    const updateData = {};
+
+    if (data.criterios) {
+      const campaign = await this.campaignRepository.findById(evaluation.campaignId);
+      this._validateCriterios(data.criterios, campaign.competencias);
+      const notas = Object.values(data.criterios);
+      updateData.criterios = data.criterios;
+      updateData.media = parseFloat((notas.reduce((a, b) => a + b, 0) / notas.length).toFixed(2));
+    }
+
+    if (data.comentario !== undefined) {
+      updateData.comentario = data.comentario;
+    }
+
+    return this.evaluationRepository.update(id, updateData);
+  }
+
+  async delete(id, userId, userTipo) {
+    const evaluation = await this.evaluationRepository.findById(id);
+    if (!evaluation) throw new AppError('Avaliação não encontrada', 404);
+
+    AuthorizationService.requireOwnerOrAdmin(evaluation.avaliadorId, userId, userTipo);
+
+    await this.evaluationRepository.delete(id);
+    return { message: 'Avaliação deletada com sucesso' };
+  }
+
+  async getStatsByAvaliado(avaliadoId, userId, userTipo) {
+    AuthorizationService.requireOwnerOrAdmin(avaliadoId, userId, userTipo);
+    return this.evaluationRepository.getStatsByAvaliado(avaliadoId);
+  }
+
+  // --- Helpers ---
+
+  _validateCriterios(criterios, criteriosCampanha) {
+    // criteriosCampanha é um array de CampaignCompetency, que tem uma relação com Competency
+    // Precisamos extrair os nomes das competências
+    const nomesCampanha = criteriosCampanha.map(cc => cc.competency?.nome || cc.nome);
+    const nomesEnviados = Object.keys(criterios);
+
+    // Todos os critérios da campanha devem estar presentes
+    for (const nome of nomesCampanha) {
+      if (!(nome in criterios)) {
+        throw new AppError(`Critério '${nome}' é obrigatório nesta campanha`, 400);
+      }
+    }
+
+    // Não pode enviar critérios que não existem na campanha
+    for (const nome of nomesEnviados) {
+      if (!nomesCampanha.includes(nome)) {
+        throw new AppError(`Critério '${nome}' não pertence a esta campanha`, 400);
+      }
+    }
+
+    // Valida escala de cada critério (escala 1-4: Ruim, Regular, Bom, Excelente)
+    for (const nome of nomesEnviados) {
+      const nota = criterios[nome];
+      if (nota < 1 || nota > 4) {
+        throw new AppError(
+          `Nota do critério '${nome}' deve ser entre 1 e 4`,
+          400
+        );
+      }
+    }
+  }
+
+  _sanitize(evaluation, userId, userTipo) {
+    const result = { ...evaluation };
+
+    // Admin vê o avaliador
+    if (userTipo === 'admin') return result;
+
+    // Outros não veem o avaliadorId se a avaliação for anônima
+    if (result.anonima) {
+      delete result.avaliadorId;
+      delete result.avaliador;
+    }
+
+    return result;
+  }
+}
+
+export { EvaluationService };

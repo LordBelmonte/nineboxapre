@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nine Box Grid - Portal de Gestao de Pessoas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/nine-box.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css">
+  <link rel="stylesheet" href="../css/choices-custom.css">
+  <script>
+    (function() {
+      const darkMode = localStorage.getItem('darkMode');
+      if (darkMode === '1' || (darkMode === null && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark-mode');
+        if (document.body) document.body.classList.add('dark-mode');
+      }
+    })();
+  </script>
+</head>
+<body>
+
+<header>
+  <h2>Nine Box Grid</h2>
+  <button id="dark-mode-btn" onclick="toggleDarkMode()"><i class="fa-solid fa-moon"></i></button>
+  <div class="user-menu" id="user-menu">
+    <div class="user" id="user-btn" onclick="toggleUserMenu()"><i class="fa-solid fa-user"></i></div>
+    <div class="user-dropdown" id="user-dropdown">
+      <div class="user-dropdown-info">
+        <div class="user-dropdown-avatar" id="user-dropdown-avatar"><i class="fa-solid fa-user"></i></div>
+        <div>
+          <div class="user-dropdown-nome" id="user-dropdown-nome">Carregando...</div>
+          <div class="user-dropdown-tipo" id="user-dropdown-tipo"></div>
+        </div>
+      </div>
+      <div class="user-dropdown-divider"></div>
+      <button class="user-dropdown-item user-dropdown-sair" id="btn-sair-header" onclick="sairDaConta()" style="display:none">
+        <i class="fa-solid fa-right-from-bracket"></i> Sair
+      </button>
+    </div>
+  </div>
+</header>
+
+<nav class="navbar">
+  <ul class="navbar-nav">
+    <li class="navbar-item"><a href="../index.html" class="navbar-link"><i class="fa-solid fa-home"></i><span>Início</span></a></li>
+    <li class="navbar-item" data-role="admin"><a href="cadastrar.html" class="navbar-link"><i class="fa-solid fa-user-plus"></i><span>Cadastrar</span></a></li>
+    <li class="navbar-item" data-role="admin"><a href="consultar.html" class="navbar-link"><i class="fa-solid fa-magnifying-glass"></i><span>Consultar</span></a></li>
+    <li class="navbar-item navbar-item-dropdown">
+      <a href="#" class="navbar-link navbar-link-dropdown active" onclick="toggleSubmenu(event, this)">
+        <i class="fa-solid fa-star"></i><span>Avaliações</span><i class="fa-solid fa-chevron-down navbar-chevron"></i>
+      </a>
+      <ul class="navbar-submenu">
+        <li data-role="admin"><a href="campanhas.html" class="navbar-submenu-link"><i class="fa-solid fa-bullhorn"></i> Campanhas</a></li>
+        <li><a href="avaliacoes.html" class="navbar-submenu-link"><i class="fa-solid fa-star"></i> Avaliações</a></li>
+        <li data-role="admin"><a href="historico-avaliacoes.html" class="navbar-submenu-link"><i class="fa-solid fa-history"></i> Histórico</a></li>
+        <li data-role="admin"><a href="nine-box.html" class="navbar-submenu-link active"><i class="fa-solid fa-th"></i> Nine Box</a></li>
+        <li><a href="competencias.html" class="navbar-submenu-link"><i class="fa-solid fa-clipboard-check"></i> Competências</a></li>
+      </ul>
+    </li>
+    <li class="navbar-item" data-role="admin"><a href="grupos.html" class="navbar-link"><i class="fa-solid fa-users"></i><span>Grupos</span></a></li>
+    <li class="navbar-item"><a href="relatorios.html" class="navbar-link"><i class="fa-solid fa-chart-bar"></i><span>Relatórios</span></a></li>
+  </ul>
+</nav>
+
+<main class="nb-page">
+
+  <!-- ÁREA PRINCIPAL: GRID -->
+  <div class="nb-grid-area" style="width: 100%">
+
+    <div class="nb-grid-controls">
+      <div class="nb-filtros">
+        <button class="nb-filtro active" data-filtro="todos" onclick="filtrarNB('todos')">Todos</button>
+        <button class="nb-filtro" data-filtro="gestor" onclick="filtrarNB('gestor')">Gestores</button>
+        <button class="nb-filtro" data-filtro="colaborador" onclick="filtrarNB('colaborador')">Colaboradores</button>
+      </div>
+      <div class="nb-legend">
+        <span class="nb-legend-item"><span class="nb-legend-dot professor"></span>Gestor</span>
+        <span class="nb-legend-item"><span class="nb-legend-dot estagiario"></span>Colaborador</span>
+      </div>
+    </div>
+
+    <div class="nb-grid-container">
+
+      <!-- Eixo Y -->
+      <div class="nb-axis-y">
+        <span class="nb-axis-title">POTENCIAL</span>
+        <div class="nb-axis-ticks">
+          <span>Alto</span>
+          <span>Médio</span>
+          <span>Baixo</span>
+        </div>
+      </div>
+
+      <!-- Grid + Eixo X -->
+      <div class="nb-grid-wrap">
+        <div class="nb-grid" id="nb-grid">
+
+          <!-- Linha 3: Alto Potencial -->
+          <div class="nb-box nb-box-1-3" id="nb-box-1-3">
+            <div class="nb-box-header"><span class="nb-box-name">Q7 (Forte Candidato)</span><span class="nb-box-icon"><i class="fa-solid fa-star"></i></span></div>
+            <div class="nb-box-people" id="nb-people-1-3"></div>
+          </div>
+          <div class="nb-box nb-box-2-3" id="nb-box-2-3">
+            <div class="nb-box-header"><span class="nb-box-name">Q8 (Alto Desempenho)</span><span class="nb-box-icon"><i class="fa-solid fa-chart-line"></i></span></div>
+            <div class="nb-box-people" id="nb-people-2-3"></div>
+          </div>
+          <div class="nb-box nb-box-3-3" id="nb-box-3-3">
+            <div class="nb-box-header"><span class="nb-box-name">Q9 (Estrela)</span><span class="nb-box-icon"><i class="fa-solid fa-rocket"></i></span></div>
+            <div class="nb-box-people" id="nb-people-3-3"></div>
+          </div>
+
+          <!-- Linha 2: Médio Potencial -->
+          <div class="nb-box nb-box-1-2" id="nb-box-1-2">
+            <div class="nb-box-header"><span class="nb-box-name">Q4 (Dilema)</span><span class="nb-box-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span></div>
+            <div class="nb-box-people" id="nb-people-1-2"></div>
+          </div>
+          <div class="nb-box nb-box-2-2" id="nb-box-2-2">
+            <div class="nb-box-header"><span class="nb-box-name">Q5 (Mantenedor)</span><span class="nb-box-icon"><i class="fa-solid fa-gem"></i></span></div>
+            <div class="nb-box-people" id="nb-people-2-2"></div>
+          </div>
+          <div class="nb-box nb-box-3-2" id="nb-box-3-2">
+            <div class="nb-box-header"><span class="nb-box-name">Q6 (Especialista)</span><span class="nb-box-icon"><i class="fa-solid fa-bullseye"></i></span></div>
+            <div class="nb-box-people" id="nb-people-3-2"></div>
+          </div>
+
+          <!-- Linha 1: Baixo Potencial -->
+          <div class="nb-box nb-box-1-1" id="nb-box-1-1">
+            <div class="nb-box-header"><span class="nb-box-name">Q1 (Insuficiente)</span><span class="nb-box-icon"><i class="fa-solid fa-circle-question"></i></span></div>
+            <div class="nb-box-people" id="nb-people-1-1"></div>
+          </div>
+          <div class="nb-box nb-box-2-1" id="nb-box-2-1">
+            <div class="nb-box-header"><span class="nb-box-name">Q2 (Questionável)</span><span class="nb-box-icon"><i class="fa-solid fa-question"></i></span></div>
+            <div class="nb-box-people" id="nb-people-2-1"></div>
+          </div>
+          <div class="nb-box nb-box-3-1" id="nb-box-3-1">
+            <div class="nb-box-header"><span class="nb-box-name">Q3 (Eficaz)</span><span class="nb-box-icon"><i class="fa-solid fa-gears"></i></span></div>
+            <div class="nb-box-people" id="nb-people-3-1"></div>
+          </div>
+
+        </div>
+
+        <!-- Eixo X -->
+        <div class="nb-axis-x">
+          <div class="nb-axis-ticks-x">
+            <span>Baixo</span><span>Médio</span><span>Alto</span>
+          </div>
+          <span class="nb-axis-title">DESEMPENHO</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<!-- MODAL DE DETALHES -->
+<div class="nb-modal-overlay" id="nb-modal" onclick="fecharModal(event)">
+  <div class="nb-modal">
+    <button class="nb-modal-close" onclick="fecharModal()"><i class="fa-solid fa-xmark"></i></button>
+    <div class="nb-modal-header" id="nb-modal-header"></div>
+    <div class="nb-modal-body" id="nb-modal-body"></div>
+  </div>
+</div>
+
+<script type="module">
+  import { requireAuth, isAdmin, getUser, requireAdmin } from '../js/auth.js';
+  import { usersApi, nineBoxApi } from '../js/api.js';
+  import { showToast } from '../js/components/toast.js';
+  import '../js/navbar.js';
+
+  requireAdmin();
+
+  const user = getUser();
+  let nbPerf = null;
+  let nbPot  = null;
+  let filtroAtual = 'todos';
+  let allNineBoxes = [];
+
+  const CATEGORIAS = {
+    '1-1': {
+      nome: 'Q1 (Insuficiente)',
+      icon: '<i class="fa-solid fa-circle-question"></i>',
+      tipo: 'Insuficiente',
+      perfil: 'Potencial baixo e desempenho abaixo do esperado',
+      plano: 'Identificar obstáculos que poderiam justificar o baixo desempenho e ajudá-lo a removê-los ou encontrar outro cargo interno no qual suas habilidades serão melhor utilizadas. Se não houver melhorias, recomenda-se o desligamento da empresa.'
+    },
+    '2-1': {
+      nome: 'Q3 (Eficaz)',
+      icon: '<i class="fa-solid fa-gears"></i>',
+      tipo: 'Eficaz',
+      perfil: 'Potencial baixo e desempenho acima do esperado',
+      plano: 'Apesar do bom desempenho, da mentalidade de trabalho certa e da sua dedicação, esses profissionais não têm muito potencial ou ambição de crescimento. O ideal é mantê-los felizes e recompensá-los com aumentos e bônus.'
+    },
+    '3-1': {
+      nome: 'Q6 (Especialista)',
+      icon: '<i class="fa-solid fa-bullseye"></i>',
+      tipo: 'Especialista',
+      perfil: 'Potencial baixo e desempenho excepcional',
+      plano: 'Entenda primeiramente se eles estão prontos para o crescimento e mais responsabilidades ou se precisam de mais tempo para se desenvolverem. Trabalhe suas habilidades de pensamento tático e estratégico, que serão úteis para seu futuro na organização.'
+    },
+    '1-2': {
+      nome: 'Q2 (Questionável)',
+      icon: '<i class="fa-solid fa-question"></i>',
+      tipo: 'Questionável',
+      perfil: 'Potencial mediano e desempenho abaixo do esperado',
+      plano: 'Dar feedback, treiná-los para se tornarem mais inovadores, identificar áreas específicas de melhoria e definir um plano de desenvolvimento pessoal, com o objetivo de conduzi-lo à categoria de alto desempenho.'
+    },
+    '2-2': {
+      nome: 'Q5 (Mantenedor)',
+      icon: '<i class="fa-solid fa-gem"></i>',
+      tipo: 'Mantenedor',
+      perfil: 'Potencial e desempenho em nível mediano',
+      plano: 'Invista nesses profissionais chaves para a organização, ao oferecer novos projetos e tarefas que os mantenham engajados, e comece a prepará-los para oportunidades futuras, treinando-os em gestão de pessoas.'
+    },
+    '3-2': {
+      nome: 'Q8 (Alto Desempenho)',
+      icon: '<i class="fa-solid fa-chart-line"></i>',
+      tipo: 'Alto Desempenho',
+      perfil: 'Potencial mediano e desempenho acima do esperado',
+      plano: 'Proporcione mais exposição para que alcancem maior desempenho, através de oportunidades de treinamento, projetos desafiadores e monitoramento de progresso com KPIs claras.'
+    },
+    '1-3': {
+      nome: 'Q4 (Dilema)',
+      icon: '<i class="fa-solid fa-wand-magic-sparkles"></i>',
+      tipo: 'Dilema',
+      perfil: 'Alto potencial e desempenho abaixo do esperado',
+      plano: 'Identificar bloqueios para performance - motivos pessoais, dificuldades com a cultura organizacional, falhas no onboarding... Comunique claramente o que se espera do profissional e proporcione um programa de mentoria interna, motivação e oportunidades de desenvolvimento.'
+    },
+    '2-3': {
+      nome: 'Q7 (Forte Candidato)',
+      icon: '<i class="fa-solid fa-star"></i>',
+      tipo: 'Forte Candidato',
+      perfil: 'Alto potencial e desempenho dentro do esperado',
+      plano: 'Mesmo que tenham muito potencial, esses profissionais não estão entregando o que se espera deles, seja porque não têm a experiência necessária ou pela falta de compatibilidade com a função atual. Dê a esses profissionais tempo para ganhar experiência e feedback contínuo para construir confiança.'
+    },
+    '3-3': {
+      nome: 'Q9 (Estrela)',
+      icon: '<i class="fa-solid fa-rocket"></i>',
+      tipo: 'Estrela',
+      perfil: 'Alto potencial e desempenho acima do esperado',
+      plano: 'Profissional que já se desenvolveu completamente dentro da sua função e está pronto para uma promoção e novas responsabilidades; é uma boa referência para os demais colaboradores da empresa pela sua capacidade de resolução de problemas, pensamento estratégico e motivação pessoal.'
+    },
+  };
+  const PERF_LABELS = { 1:'Baixo', 2:'Médio', 3:'Alto' };
+
+  async function carregarGrid() {
+    try {
+      let res;
+      // Apenas admin tem acesso ao ninebox
+      if (isAdmin()) {
+        res = await nineBoxApi.calculateAll();
+        console.log('Resposta calculateAll (admin):', res);
+        allNineBoxes = res.data.team || [];
+        console.log('Quantidade de pessoas:', allNineBoxes.length);
+        if (allNineBoxes.length === 0) {
+          showToast('Não há avaliações suficientes para calcular o Nine Box', 'warning');
+        }
+      } else {
+        showToast('Acesso negado. Apenas administradores podem acessar o Nine Box', 'error');
+        window.location.href = '../index.html';
+        return;
+      }
+      console.log('allNineBoxes:', allNineBoxes);
+      renderGrid();
+    } catch (error) {
+      console.error('Erro ao carregar grid:', error);
+      showToast('Erro ao carregar dados do Nine Box', 'error');
+    }
+  }
+
+  function renderGrid() {
+    console.log('renderGrid chamado, allNineBoxes:', allNineBoxes);
+    
+    // Limpar todas as caixas primeiro
+    for (let p = 1; p <= 3; p++) {
+      for (let pt = 1; pt <= 3; pt++) {
+        const el = document.getElementById(`nb-people-${p}-${pt}`);
+        if (el) el.innerHTML = '';
+      }
+    }
+
+    // Filtrar dados baseado no filtro atual
+    let filteredNineBoxes = allNineBoxes;
+    if (filtroAtual === 'gestor') {
+      filteredNineBoxes = allNineBoxes.filter(nb => nb.pessoa?.tipo === 'gestor');
+    } else if (filtroAtual === 'colaborador') {
+      filteredNineBoxes = allNineBoxes.filter(nb => nb.pessoa?.tipo === 'colaborador');
+    }
+
+    console.log('filteredNineBoxes:', filteredNineBoxes);
+
+    // Contar pessoas por quadrante
+    const contagem = {};
+    for (let p = 1; p <= 3; p++) {
+      for (let pt = 1; pt <= 3; pt++) {
+        contagem[`${p}-${pt}`] = [];
+      }
+    }
+
+    filteredNineBoxes.forEach(nb => {
+      console.log('Processando nb:', nb);
+      
+      // Usa gridX/gridY do backend se disponível, senão converte localmente
+      let perf = nb.gridX ?? null;
+      let pot  = nb.gridY ?? null;
+
+      // Fallback: converte score para posição 1-3
+      // Should match backend classifyScore: ≤2.0=BAIXO, ≤3.0=MÉDIO, >3.0=ALTO
+      if (perf === null && nb.performance !== null) {
+        const s = nb.performance;
+        perf = s <= 2.0 ? 1 : s <= 3.0 ? 2 : 3;
+      }
+      if (pot === null && nb.potential !== null) {
+        const s = nb.potential;
+        pot = s <= 2.0 ? 1 : s <= 3.0 ? 2 : 3;
+      }
+
+      console.log('perf:', perf, 'pot:', pot);
+      
+      if (perf && pot) {
+        const key = `${perf}-${pot}`;
+        if (contagem[key]) {
+          contagem[key].push(nb);
+        }
+      }
+    });
+
+    console.log('contagem:', contagem);
+
+    // Mostrar pessoas em cada caixa
+    for (let p = 1; p <= 3; p++) {
+      for (let pt = 1; pt <= 3; pt++) {
+        const key = `${p}-${pt}`;
+        const el = document.getElementById(`nb-people-${p}-${pt}`);
+        if (el) {
+          if (contagem[key].length > 0) {
+            // Mostrar até 4 pessoas visualmente, o restante como contador
+            const maxVisible = 4;
+            const pessoasVisiveis = contagem[key].slice(0, maxVisible);
+            const restantes = contagem[key].length - maxVisible;
+
+            pessoasVisiveis.forEach(nb => {
+              const avatarDiv = document.createElement('div');
+              avatarDiv.className = 'nb-person-avatar';
+              avatarDiv.title = `${nb.pessoa?.nome || 'Pessoa'} - Desempenho: ${nb.performance?.toFixed(2)} | Potencial: ${nb.potential?.toFixed(2)}`;
+              avatarDiv.onclick = (e) => {
+                e.stopPropagation();
+                abrirModal(nb);
+              };
+              
+              // Iniciais do nome
+              const nome = nb.pessoa?.nome || 'P';
+              const iniciais = nome.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+              avatarDiv.textContent = iniciais;
+              
+              // Cor baseada no tipo
+              if (nb.pessoa?.tipo === 'gestor') {
+                avatarDiv.classList.add('gestor');
+              } else if (nb.pessoa?.tipo === 'colaborador') {
+                avatarDiv.classList.add('colaborador');
+              }
+              
+              el.appendChild(avatarDiv);
+            });
+
+            // Se houver mais pessoas, mostrar contador
+            if (restantes > 0) {
+              const moreDiv = document.createElement('div');
+              moreDiv.className = 'nb-person-more';
+              moreDiv.textContent = `+${restantes}`;
+              moreDiv.onclick = (e) => {
+                e.stopPropagation();
+                abrirListaPessoas(contagem[key]);
+              };
+              el.appendChild(moreDiv);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  window.filtrarNB = function(filtro) {
+    filtroAtual = filtro;
+    document.querySelectorAll('.nb-filtro').forEach(b => b.classList.toggle('active', b.dataset.filtro === filtro));
+    renderGrid();
+  };
+
+  function abrirListaPessoas(nineBoxes) {
+    // Usa gridX/gridY do backend se disponível, senão converte localmente
+    let perf = nineBoxes[0].gridX ?? null;
+    let pot  = nineBoxes[0].gridY ?? null;
+    if (perf === null && nineBoxes[0].performance !== null) {
+      const s = nineBoxes[0].performance;
+      perf = s > 4 ? (s <= 7 ? 2 : 3) : (s <= 1.5 ? 1 : s <= 2.5 ? 2 : 3);
+    }
+    if (pot === null && nineBoxes[0].potential !== null) {
+      const s = nineBoxes[0].potential;
+      pot = s > 4 ? (s <= 7 ? 2 : 3) : (s <= 1.5 ? 1 : s <= 2.5 ? 2 : 3);
+    }
+    
+    if (!perf || !pot) {
+      showToast('Dados insuficientes para exibir categoria', 'error');
+      return;
+    }
+    
+    const cat = CATEGORIAS[`${perf}-${pot}`];
+    document.getElementById('nb-modal-header').innerHTML = `
+      <h4>${cat.nome} - ${nineBoxes.length} pessoa${nineBoxes.length > 1 ? 's' : ''}</h4>
+      <span class="nb-modal-cat">${cat.icon} ${cat.nome}</span>`;
+    
+    let pessoasHtml = nineBoxes.map(nb => `
+      <div class="nb-list-item" onclick="abrirModalById('${nb.id}')">
+        <div class="nb-list-item-info">
+          <div class="nb-list-item-name">${nb.pessoa?.nome || 'Pessoa'}</div>
+          <div class="nb-list-item-ra">RA: ${nb.pessoa?.ra || '—'}</div>
+          <div class="nb-list-item-tipo">${nb.pessoa?.tipo || '—'}</div>
+        </div>
+        <div class="nb-list-item-arrow"><i class="fa-solid fa-chevron-right"></i></div>
+      </div>
+    `).join('');
+    
+    document.getElementById('nb-modal-body').innerHTML = `
+      <div class="nb-list">${pessoasHtml}</div>
+    `;
+    document.getElementById('nb-modal').classList.add('open');
+  }
+
+  window.abrirModalById = async function(id) {
+    try {
+      // Find the person in the cached team data
+      const nb = allNineBoxes.find(item => item.avaliadoId === id || item.pessoa?.id === id);
+      if (nb) {
+        abrirModal(nb);
+      } else {
+        showToast('Dados não encontrados', 'error');
+      }
+    } catch (error) {
+      showToast('Erro ao carregar avaliação.', 'error');
+    }
+  };
+
+  function abrirModal(nb) {
+    // Usa gridX/gridY do backend se disponível, senão converte localmente
+    let perf = nb.gridX ?? null;
+    let pot  = nb.gridY ?? null;
+    if (perf === null && nb.performance !== null) {
+      const s = nb.performance;
+      perf = s > 4 ? (s <= 7 ? 2 : 3) : (s <= 1.5 ? 1 : s <= 2.5 ? 2 : 3);
+    }
+    if (pot === null && nb.potential !== null) {
+      const s = nb.potential;
+      pot = s > 4 ? (s <= 7 ? 2 : 3) : (s <= 1.5 ? 1 : s <= 2.5 ? 2 : 3);
+    }
+    
+    if (!perf || !pot) {
+      showToast('Dados insuficientes para exibir categoria', 'error');
+      return;
+    }
+    
+    const cat = CATEGORIAS[`${perf}-${pot}`];
+    document.getElementById('nb-modal-header').innerHTML = `
+      <h4>${nb.pessoa?.nome || 'Pessoa'}</h4>
+      <span class="nb-modal-cat">${cat.icon} ${cat.nome}</span>`;
+    document.getElementById('nb-modal-body').innerHTML = `
+      <div class="nb-modal-row"><span>Tipo de usuário</span><span>${nb.pessoa?.tipo || '—'}</span></div>
+      <div class="nb-modal-row">
+        <span>Desempenho</span>
+        <span>${nb.performanceInferido ? '—' : (nb.performanceReal ?? nb.performance)?.toFixed(2)}</span>
+      </div>
+      <div class="nb-modal-row">
+        <span>Potencial</span>
+        <span>${nb.potentialInferido ? '—' : (nb.potentialReal ?? nb.potential)?.toFixed(2)}</span>
+      </div>
+      <div class="nb-modal-row"><span>Categoria</span><span>${cat.nome}</span></div>
+      <div class="nb-modal-section">
+        <div class="nb-modal-section-title">Tipo de Profissional</div>
+        <div class="nb-modal-section-content">${cat.tipo}</div>
+      </div>
+      <div class="nb-modal-section">
+        <div class="nb-modal-section-title">Perfil</div>
+        <div class="nb-modal-section-content">${cat.perfil}</div>
+      </div>
+      <div class="nb-modal-section">
+        <div class="nb-modal-section-title">Plano de Ação</div>
+        <div class="nb-modal-section-content">${cat.plano}</div>
+      </div>
+      ${(nb.performanceInferido || nb.potentialInferido) ? `
+        <div class="nb-modal-comentario">
+          <strong>Atenção:</strong> ${nb.performanceInferido
+            ? 'Sem avaliação de Desempenho recebida. Posição no grid baseada apenas no Potencial.'
+            : 'Sem avaliação de Potencial recebida. Posição no grid baseada apenas no Desempenho.'
+          }
+        </div>` : ''}
+    `;
+    document.getElementById('nb-modal').classList.add('open');
+  }
+
+  window.fecharModal = function(e) {
+    if (!e || e.target === document.getElementById('nb-modal')) {
+      document.getElementById('nb-modal').classList.remove('open');
+    }
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') document.getElementById('nb-modal').classList.remove('open');
+  });
+
+  carregarGrid();
+</script>
+</body>
+</html>
+
+

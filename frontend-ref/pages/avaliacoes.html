@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Avaliacoes — Portal de Gestao de Pessoas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <script>(function(){const dm=localStorage.getItem('darkMode');if(dm==='1'||(dm===null&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark-mode');if(document.body)document.body.classList.add('dark-mode');}})();</script>
+  <style>
+    .avaliacoes-container {
+      max-width: 100%;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    .avaliacoes-card {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 40px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .avaliacoes-titulo {
+      color: var(--primary);
+      font-size: 28px;
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .avaliacoes-subtitulo {
+      color: var(--text-muted);
+      font-size: 14px;
+      text-align: center;
+      margin-bottom: 30px;
+    }
+
+    .avaliacoes-tabela {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 30px;
+    }
+
+    .avaliacoes-tabela th {
+      background: var(--primary);
+      color: white;
+      padding: 12px;
+      text-align: center;
+      font-weight: 500;
+    }
+
+    .avaliacoes-tabela td {
+      padding: 12px;
+      text-align: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .avaliacoes-tabela tr {
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .avaliacoes-tabela tr:hover {
+      background: var(--primary-light);
+    }
+
+    .avaliacoes-tabela tr.selected {
+      background: #b4c6ff;
+    }
+
+    .btn-container {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+
+    .btn-iniciar {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 12px 36px;
+      border-radius: var(--radius-sm);
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-iniciar:hover {
+      background: #1d4ed8;
+    }
+
+    .btn-iniciar:disabled {
+      background: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 28px;
+      width: 100%;
+      max-width: 420px;
+      border: 1.5px solid var(--border);
+    }
+
+    .modal-titulo {
+      color: var(--primary);
+      font-size: 20px;
+      font-weight: 600;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .modal-texto {
+      color: var(--text);
+      font-size: 16px;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .modal-botoes {
+      display: flex;
+      gap: 12px;
+      justify-content: space-between;
+    }
+
+    .btn-modal-cancelar,
+    .btn-modal-confirmar {
+      padding: 12px 24px;
+      border-radius: var(--radius-sm);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-modal-cancelar {
+      background: var(--bg);
+      color: var(--primary);
+      border: 1.5px solid var(--primary);
+    }
+
+    .btn-modal-cancelar:hover {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-modal-confirmar {
+      background: var(--primary);
+      color: white;
+      border: none;
+    }
+
+    .btn-modal-confirmar:hover {
+      background: #1d4ed8;
+    }
+
+    /* Estilos para colaboradores e gestores - fluxo simplificado */
+    .colaborador-mode header,
+    .gestor-mode header {
+      display: none;
+    }
+
+    .colaborador-mode .avaliacoes-container,
+    .gestor-mode .avaliacoes-container {
+      max-width: 100%;
+      padding: 20px;
+    }
+
+    .colaborador-mode .avaliacoes-card,
+    .gestor-mode .avaliacoes-card {
+      box-shadow: none;
+      border: none;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h2 id="page-title">Avaliacoes</h2>
+  <button id="dark-mode-btn" onclick="toggleDarkMode()"><i class="fa-solid fa-moon"></i></button>
+  <div class="user-menu" id="user-menu">
+    <div class="user" id="user-btn" onclick="toggleUserMenu()"><i class="fa-solid fa-user"></i></div>
+    <div class="user-dropdown" id="user-dropdown">
+      <div class="user-dropdown-info">
+        <div class="user-dropdown-avatar" id="user-dropdown-avatar"><i class="fa-solid fa-user"></i></div>
+        <div>
+          <div class="user-dropdown-nome" id="user-dropdown-nome">Carregando...</div>
+          <div class="user-dropdown-tipo" id="user-dropdown-tipo"></div>
+        </div>
+      </div>
+      <div class="user-dropdown-divider"></div>
+      <a href="../perfil.html" class="user-dropdown-item" data-role="admin"><i class="fa-solid fa-user-pen"></i> Meu Perfil</a>
+      <button class="user-dropdown-item user-dropdown-sair" id="btn-sair-header" onclick="sairDaConta()">
+        <i class="fa-solid fa-right-from-bracket"></i> Sair
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="avaliacoes-container">
+    <div class="avaliacoes-header">
+      <button class="btn-sair" id="btn-header-action" onclick="sairDaConta()"><i class="fa-solid fa-right-from-bracket"></i> Sair</button>
+    </div>
+    <div class="avaliacoes-card">
+      <h3 class="avaliacoes-titulo">Avaliações em aberto:</h3>
+      <p class="avaliacoes-subtitulo">Selecione a avaliação e clique em iniciar para responder ao formulário. Fique atento ao prazo da avaliação para não perder o período de resposta.</p>
+      
+      <table class="avaliacoes-tabela">
+        <thead>
+          <tr>
+            <th style="width: 45%">Avaliação</th>
+            <th style="width: 27.5%">Data Início</th>
+            <th style="width: 27.5%">Data Final</th>
+          </tr>
+        </thead>
+        <tbody id="avaliacoes-tabela">
+          <tr>
+            <td colspan="3">Carregando avaliações...</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="btn-container">
+        <button class="btn-iniciar" id="btn-iniciar" disabled onclick="abrirModal()">Iniciar</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Modal de confirmação -->
+<div class="modal-overlay" id="modal-confirmar">
+  <div class="modal-box">
+    <h4 class="modal-titulo">Deseja iniciar a avaliação?</h4>
+    <p class="modal-texto">A avaliação deve ser realizada com calma, e após iniciada você terá que responder a todas as perguntas. Deseja começar?</p>
+    <div class="modal-botoes">
+      <button class="btn-modal-cancelar" onclick="fecharModal()">Não</button>
+      <button class="btn-modal-confirmar" onclick="confirmarAvaliacao()">Sim</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { requireAuth, getUser, isGestor, isAdmin, isColaborador, sairDaConta, toggleUserMenu } from '../js/auth.js';
+  import { campaignsApi } from '../js/api.js';
+  import '../js/navbar.js';
+
+  requireAuth();
+
+  const user = getUser();
+  let avaliacaoSelecionada = null;
+
+  // Adicionar classe colaborador-mode ao body se for colaborador
+  // Adicionar classe gestor-mode ao body se for gestor
+  if (isColaborador()) {
+    document.body.classList.add('colaborador-mode');
+  } else if (isGestor()) {
+    document.body.classList.add('gestor-mode');
+  }
+
+  // Admin: troca o botão "Sair" por "Voltar"
+  if (isAdmin()) {
+    const btn = document.getElementById('btn-header-action');
+    if (btn) {
+      btn.innerHTML = '<i class="fa-solid fa-arrow-left"></i> Voltar';
+      btn.onclick = () => window.history.back();
+    }
+  }
+
+  async function carregarAvaliacoes() {
+    const container = document.getElementById('avaliacoes-tabela');
+    try {
+      let response;
+      if (isAdmin()) {
+        response = await campaignsApi.listAtivas();
+      } else if (isGestor()) {
+        console.log('Carregando avaliações pendentes para gestor...');
+        response = await campaignsApi.getPendingForGestor();
+        console.log('Resposta:', response);
+      } else {
+        console.log('Carregando avaliações pendentes para colaborador...');
+        response = await campaignsApi.getPendingForColaborador();
+        console.log('Resposta:', response);
+      }
+
+      const campaigns = response.data || [];
+      console.log('Campanhas:', campaigns);
+      
+      if (campaigns.length === 0) {
+        container.innerHTML = '<tr><td colspan="3">Nenhuma avaliação disponível.</td></tr>';
+        return;
+      }
+
+      container.innerHTML = campaigns.map(campaign => {
+        const inicio = new Date(campaign.dataInicio).toLocaleDateString('pt-BR');
+        const fim = new Date(campaign.dataFim).toLocaleDateString('pt-BR');
+        return `<tr data-id="${campaign.id}" onclick="selecionarAvaliacao('${campaign.id}')">
+          <td>${campaign.nome}</td>
+          <td>${inicio}</td>
+          <td>${fim}</td>
+        </tr>`;
+      }).join('');
+    } catch (error) {
+      console.error('Erro ao carregar avaliações:', error);
+      container.innerHTML = '<tr><td colspan="3">Erro ao carregar avaliações.</td></tr>';
+    }
+  }
+
+  window.selecionarAvaliacao = function(id) {
+    const rows = document.querySelectorAll('#avaliacoes-tabela tr');
+    rows.forEach(row => row.classList.remove('selected'));
+    
+    const selectedRow = document.querySelector(`tr[data-id="${id}"]`);
+    if (selectedRow) {
+      selectedRow.classList.add('selected');
+      avaliacaoSelecionada = id;
+      document.getElementById('btn-iniciar').disabled = false;
+    }
+  };
+
+  window.abrirModal = function() {
+    if (avaliacaoSelecionada) {
+      document.getElementById('modal-confirmar').classList.add('open');
+    }
+  };
+
+  window.fecharModal = function() {
+    document.getElementById('modal-confirmar').classList.remove('open');
+  };
+
+  window.confirmarAvaliacao = function() {
+    if (avaliacaoSelecionada) {
+      localStorage.setItem('campaignId', avaliacaoSelecionada);
+      window.location.href = 'avaliacao-orientacoes.html';
+    }
+  };
+
+  window.toggleUserMenu = toggleUserMenu;
+  window.sairDaConta = sairDaConta;
+
+  carregarAvaliacoes();
+</script>
+</body>
+</html>
